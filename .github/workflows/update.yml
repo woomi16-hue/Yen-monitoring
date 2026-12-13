@@ -1,0 +1,42 @@
+name: Update JPY mobile dashboard
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['site/snapshot.json']
+  schedule:
+    - cron: '0 22 * * *'
+    - cron: '0 9 * * *'
+permissions:
+  contents: write
+concurrency: yen-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python collect.py --update-only
+      - run: |
+          git config user.name 'JPY dashboard bot'
+          git config user.email 'actions@users.noreply.github.com'
+          git add site/snapshot.json
+          git diff --cached --quiet || git commit -m 'Update FX snapshot'
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: update
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
